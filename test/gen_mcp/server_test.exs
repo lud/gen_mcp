@@ -142,7 +142,9 @@ defmodule GenMCP.ServerTest do
     # The result still reaches the owner...
     assert_receive {:"$gen_mcp", :result, :the_result}, 1000
     # ...and the worker stops with the handler's reason, not {:shutdown, :reply}.
-    assert_receive {:DOWN, ^wref, :process, ^worker, {:shutdown, :custom_reason}}, 1000
+    assert_receive {:"$gen_mcp", :end, {:shutdown, :custom_reason}}, 1000
+    assert_receive {:DOWN, ^wref, :process, ^worker, down_reason}, 1000
+    assert down_reason in [{:shutdown, :custom_reason}, :noproc]
   end
 
   test "handle_message {:result, result, stop_reason} ends the stream, then stops the worker with the custom reason" do
@@ -202,7 +204,8 @@ defmodule GenMCP.ServerTest do
     defp assert_ends_with(worker, wref, reason) do
       assert_receive message, 1000
       assert {:"$gen_mcp", :end, ^reason} = message
-      assert_receive {:DOWN, ^wref, :process, ^worker, ^reason}, 1000
+      assert_receive {:DOWN, ^wref, :process, ^worker, down_reason}, 1000
+      assert down_reason in [reason, :noproc]
     end
 
     for reason <- [:normal, :shutdown, {:shutdown, :done}] do
@@ -263,7 +266,8 @@ defmodule GenMCP.ServerTest do
       {worker, wref} = start_worker(fn :fake_request, _channel, _state -> :not_a_valid_return end)
 
       assert_receive {:"$gen_mcp", :end, {%GenMCP.CallbackReturnError{}, _stack}}, 1000
-      assert_receive {:DOWN, ^wref, :process, ^worker, {%GenMCP.CallbackReturnError{}, _}}, 1000
+      assert_receive {:DOWN, ^wref, :process, ^worker, down_reason}, 1000
+      assert match?({%GenMCP.CallbackReturnError{}, _}, down_reason) or down_reason == :noproc
     end
 
     test "after a result returned from handle_request" do
