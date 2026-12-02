@@ -143,6 +143,20 @@ defmodule GenMCP.Suite.ResourceRepoTest do
              } = ResourceRepo.expand(descriptor)
     end
 
+    test "raises ArgumentError when a descriptor template is not a parsed template" do
+      base = %{mod: ResourceRepoMock, arg: :some_arg, prefix: "file:///"}
+
+      for invalid <- [
+            %{},
+            %{uriTemplate: "file:///{path}", name: "FileTemplate"},
+            "file:///{path}"
+          ] do
+        assert_raise ArgumentError, ~r/invalid :template in resource repo descriptor/, fn ->
+          ResourceRepo.expand(Map.put(base, :template, invalid))
+        end
+      end
+    end
+
     test "parses complex URI templates with multiple variables" do
       ResourceRepoMockTpl
       |> stub(:prefix, fn _ -> "http://api.example.com/" end)

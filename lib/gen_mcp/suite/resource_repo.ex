@@ -317,7 +317,9 @@ defmodule GenMCP.Suite.ResourceRepo do
   * a bare `module`, treated as `{module, []}`,
   * a `{module, arg}` tuple,
   * an already-built descriptor map, returned as-is (a missing `:template` key
-    is defaulted to `nil`).
+    is defaulted to `nil`). Its `:template` must be `nil` or a map whose
+    `:uriTemplate` is already parsed, as built by this function; anything else
+    raises.
 
   For the bare module and tuple forms the module is loaded with
   `Code.ensure_loaded!/1` and its `c:prefix/1` is called to fill in the
@@ -367,12 +369,16 @@ defmodule GenMCP.Suite.ResourceRepo do
 
   def expand(%{prefix: prefix, mod: mod, arg: _} = descriptor)
       when is_binary(prefix) and is_atom(mod) do
-    case Map.fetch(descriptor, :template) do
-      :error ->
+    case Map.get(descriptor, :template) do
+      nil ->
         Map.put(descriptor, :template, nil)
 
-      {:ok, tpl} when is_map(tpl) or is_nil(tpl) ->
+      %{uriTemplate: %Texture.UriTemplate{}} ->
         descriptor
+
+      other ->
+        raise ArgumentError,
+              "invalid :template in resource repo descriptor, got: #{inspect(other)}"
     end
   end
 
