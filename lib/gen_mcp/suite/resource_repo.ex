@@ -142,7 +142,7 @@ defmodule GenMCP.Suite.ResourceRepo do
           required(:mod) => module,
           required(:arg) => arg,
           required(:prefix) => String.t(),
-          optional(:template) => String.t() | nil
+          optional(:template) => map() | nil
         }
 
   @doc """
@@ -316,7 +316,8 @@ defmodule GenMCP.Suite.ResourceRepo do
 
   * a bare `module`, treated as `{module, []}`,
   * a `{module, arg}` tuple,
-  * an already-built descriptor map, returned unchanged.
+  * an already-built descriptor map, returned as-is (a missing `:template` key
+    is defaulted to `nil`).
 
   For the bare module and tuple forms the module is loaded with
   `Code.ensure_loaded!/1` and its `c:prefix/1` is called to fill in the
@@ -364,9 +365,15 @@ defmodule GenMCP.Suite.ResourceRepo do
     }
   end
 
-  def expand(%{prefix: prefix, mod: mod, arg: _, template: tpl} = descriptor)
-      when is_binary(prefix) and is_atom(mod) and (is_binary(tpl) or is_nil(tpl)) do
-    descriptor
+  def expand(%{prefix: prefix, mod: mod, arg: _} = descriptor)
+      when is_binary(prefix) and is_atom(mod) do
+    case Map.fetch(descriptor, :template) do
+      :error ->
+        Map.put(descriptor, :template, nil)
+
+      {:ok, tpl} when is_map(tpl) or is_nil(tpl) ->
+        descriptor
+    end
   end
 
   @doc """
