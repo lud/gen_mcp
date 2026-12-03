@@ -115,6 +115,48 @@ defmodule GenMCP.Suite.ResourceRepoTest do
       assert ^descriptor = ResourceRepo.expand(descriptor)
     end
 
+    test "passes through already-expanded templated descriptors" do
+      ResourceRepoMockTpl
+      |> stub(:prefix, fn :arg -> "file:///" end)
+      |> stub(:template, fn :arg ->
+        %{uriTemplate: "file:///{path}", name: "FileTemplate"}
+      end)
+
+      descriptor = ResourceRepo.expand({ResourceRepoMockTpl, :arg})
+
+      assert %{template: %{uriTemplate: %Texture.UriTemplate{}}} = descriptor
+      assert ^descriptor = ResourceRepo.expand(descriptor)
+    end
+
+    test "defaults missing :template key to nil on descriptor maps" do
+      descriptor = %{
+        mod: ResourceRepoMock,
+        arg: :some_arg,
+        prefix: "file:///"
+      }
+
+      assert %{
+               mod: ResourceRepoMock,
+               arg: :some_arg,
+               prefix: "file:///",
+               template: nil
+             } = ResourceRepo.expand(descriptor)
+    end
+
+    test "raises ArgumentError when a descriptor template is not a parsed template" do
+      base = %{mod: ResourceRepoMock, arg: :some_arg, prefix: "file:///"}
+
+      for invalid <- [
+            %{},
+            %{uriTemplate: "file:///{path}", name: "FileTemplate"},
+            "file:///{path}"
+          ] do
+        assert_raise ArgumentError, ~r/invalid :template in resource repo descriptor/, fn ->
+          ResourceRepo.expand(Map.put(base, :template, invalid))
+        end
+      end
+    end
+
     test "parses complex URI templates with multiple variables" do
       ResourceRepoMockTpl
       |> stub(:prefix, fn _ -> "http://api.example.com/" end)
