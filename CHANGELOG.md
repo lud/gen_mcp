@@ -2,39 +2,98 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.3.0] - 2026-12-03
+
+**Agent Skills.** The Suite now serves the `io.modelcontextprotocol/skills`
+extension through a new `:skills` option. The simplest skill repository is a
+directory of skills in your `priv` directory, each with a `SKILL.md`, turned
+into a module with `GenMCP.Suite.SkillRepo.Static`:
+
+```elixir
+defmodule MyApp.Skills do
+  use GenMCP.Suite.SkillRepo.Static,
+    otp_app: :my_app,
+    dir: "skills",
+    prefix: "skill://my-app/"
+end
+
+forward "/mcp", GenMCP.Transport.StreamableHTTP,
+  server_name: "My App",
+  server_version: "1.0.0",
+  skills: [MyApp.Skills]
+```
+
+The server then answers `skills/list` and `skills/get`, and serves the skill
+files through `resources/read`. When skills are configured, the server
+advertises the skills extension and the `resources` capability. The
+`SKILL.md` frontmatter is parsed at compile time with `:yamerl`, an optional
+dependency: add `{:yamerl, "~> 0.10"}` to your project to use
+`GenMCP.Suite.SkillRepo.Static`. For skills computed at runtime, implement
+`GenMCP.Suite.SkillRepo` directly. Extensions can contribute skill
+repositories through the new optional `skills/2` callback of
+`GenMCP.Suite.Extension`.
+
+**Fewer spurious internal errors.** A streamed response whose server stopped
+right after opening the stream could end with an "Internal server error". It
+now ends normally.
+
+**New error for servers that stop without replying.** When a `GenMCP` server
+stops cleanly (`:normal`, `:shutdown` or `{:shutdown, _}`) before returning a
+result or opening a stream, the client now gets "Server stopped with no
+result" instead of "Internal server error". Both are JSON-RPC internal errors
+with HTTP status 500. This case now emits the
+`[:gen_mcp, :transport, :request_rejected]` telemetry event with the reason
+`:no_result`, and `[:gen_mcp, :transport, :server_crashed]` is only emitted for
+actual crashes.
+
+
+### 🚀 Features
+
+- Added support for the skills extension
+
+### 🐛 Bug Fixes
+
+- Race between worker exit and relay monitor
+- Make ResourceRepo.expand/1 idempotent for templated descriptors (#125) – by Beehtrix
+
+### 🧪 Testing
+
+- Ensure tool defs override use options
+- Fix flaky race condition on worker exist
+
 ## [2.2.0] - 2026-09-25
 
 ### 🚀 Features
 
-- Emit compile-time schema warnings from `use GenMCP.Suite.Tool` (_lud_)
+- Emit compile-time schema warnings from `use GenMCP.Suite.Tool`
 
 ## [2.1.0] - 2026-09-21
 
 ### 🚀 Features
 
-- Serve resources/* on the 2025 compatibility transport (#79) (_James Tippett_)
+- Serve resources/* on the 2025 compatibility transport (#79) – by James Tippett
 
 ### 🐛 Bug Fixes
 
-- Return HTTP 200 for unimplmented methods in 2025 support (_lud_)
-- Send invalid RPC correct error code on RPC 1.0 messages (_lud_)
-- Fix MRTR resultType spelling: input_required, not input-required (#80) (_James Tippett_)
-- Fixed inspect print limit on codegen (_Ludovic Dem_)
-- Show summary of JSON schema errors in JSONRPC error messages (_lud_)
+- Return HTTP 200 for unimplmented methods in 2025 support
+- Send invalid RPC correct error code on RPC 1.0 messages
+- Fix MRTR resultType spelling: input_required, not input-required (#80) – by James Tippett
+- Fixed inspect print limit on codegen
+- Show summary of JSON schema errors in JSONRPC error messages
 
 ### 📚 Documentation
 
-- Do not use specific environment for docs (_lud_)
+- Do not use specific environment for docs
 
 ### 🧪 Testing
 
-- Test 2025 compat resource page tokens (_lud_)
-- Test full round trip of MRTR with Suite (_lud_)
+- Test 2025 compat resource page tokens
+- Test full round trip of MRTR with Suite
 
 ### ⚙️ Miscellaneous Tasks
 
-- Derive RPC error codes from MCP vendored JSON schema (_lud_)
-- Limit justfile verbosity on mix.deps (_lud_)
+- Derive RPC error codes from MCP vendored JSON schema
+- Limit justfile verbosity on mix.deps
 
 ## [2.0.0] - 2026-07-30
 
@@ -104,7 +163,7 @@ implements the 2025 protocols and will not get new features or protocol work.
 
 ### 🚀 Features
 
-- [**breaking**] Stateless MCP 2026-07-28 core with 2025 compatibility transport (_lud_)
+- [**breaking**] Stateless MCP 2026-07-28 core with 2025 compatibility transport
 
 ## [1.0.0] - 2026-07-29
 
@@ -130,186 +189,186 @@ unchanged.
 
 ### ⚙️ Miscellaneous Tasks
 
-- Refactor MCP schemas codegen (_lud_)
-- *(doc)* Generate docs in :docs env (_lud_)
+- Refactor MCP schemas codegen
+- *(doc)* Generate docs in :docs env
 
 ## [0.10.0] - 2026-05-25
 
 ### 🚀 Features
 
-- Added :jsv_build_opts to customize Suite.Tool input schema validation (_lud_)
-- Support returning structured content without mirrored text content from tools (_lud_)
+- Added :jsv_build_opts to customize Suite.Tool input schema validation
+- Support returning structured content without mirrored text content from tools
 
 ## [0.9.1] - 2026-05-13
 
 ### 🐛 Bug Fixes
 
-- Allow atom casting in compile-time tool schemas (_lud_)
+- Allow atom casting in compile-time tool schemas
 
 ## [0.9.0] - 2026-05-10
 
 ### 🚀 Features
 
-- Upgrade to JSV 0.19 new cast system, support Decimal 3 (_lud_)
+- Upgrade to JSV 0.19 new cast system, support Decimal 3
 
 ## [0.8.0] - 2026-03-30
 
 ### 🚀 Features
 
-- Added support for logging capabilities (_lud_)
+- Added support for logging capabilities
 
 ### 🚜 Refactor
 
-- [**breaking**] Channel.send_progress/3 will not return :ok instead of {:ok, channel} (_lud_)
+- [**breaking**] Channel.send_progress/3 will not return :ok instead of {:ok, channel}
 
 ## [0.7.0] - 2026-03-16
 
 ### 🚀 Features
 
-- Use a global registry to support restoring sessions on any node (_lud_)
-- [**breaking**] Default protocol version is now 2025-11-25 (_lud_)
+- Use a global registry to support restoring sessions on any node
+- [**breaking**] Default protocol version is now 2025-11-25
 
 ## [0.6.0] - 2026-03-16
 
 ### 🐛 Bug Fixes
 
-- Return HTTP 200 codes for RPC-level errors (_lud_)
+- Return HTTP 200 codes for RPC-level errors
 
 ## [0.5.2] - 2026-01-26
 
 ### 🐛 Bug Fixes
 
-- Fixed callback check macros for Elixir 1.20 (_lud_)
+- Fixed callback check macros for Elixir 1.20
 
 ## [0.5.1] - 2026-01-06
 
 ### 🐛 Bug Fixes
 
-- Use self-contained JSON Schemas when listing tools (_lud_)
+- Use self-contained JSON Schemas when listing tools
 
 ## [0.5.0] - 2025-12-19
 
 ### 🚀 Features
 
-- Added support for tools/list _meta in Suite (_lud_)
-- Channels are now created by the HTTP client directly (_lud_)
-- Added session controller support in suite (_lud_)
-- Prepare channel struct for status indicator (_lud_)
-- Pass listener channel to the session controller (_lud_)
-- [**breaking**] Session controller channel assigns are not merged in all requests anymore (_lud_)
+- Added support for tools/list _meta in Suite
+- Channels are now created by the HTTP client directly
+- Added session controller support in suite
+- Prepare channel struct for status indicator
+- Pass listener channel to the session controller
+- [**breaking**] Session controller channel assigns are not merged in all requests anymore
 
 ### 🚜 Refactor
 
-- Do not handle file write errors in DevSessionStore (_lud_)
+- Do not handle file write errors in DevSessionStore
 
 ### 📚 Documentation
 
-- Document need for constant node_id for DevSessionStore (_lud_)
+- Document need for constant node_id for DevSessionStore
 
 ## [0.4.2] - 2025-11-29
 
 ### 📚 Documentation
 
-- Improvements on user guides (_lud_)
+- Improvements on user guides
 
 ## [0.4.1] - 2025-11-29
 
 ### 🐛 Bug Fixes
 
-- Fixed server name/title that was hardcoded with test values (_lud_)
+- Fixed server name/title that was hardcoded with test values
 
 ## [0.4.0] - 2025-11-28
 
 ### 🚀 Features
 
-- Updated MCP schemas generation to skip content blocks types in structs (_lud_)
-- Removed logger calls, using telemetry instead (_lud_)
+- Updated MCP schemas generation to skip content blocks types in structs
+- Removed logger calls, using telemetry instead
 
 ## [0.3.1] - 2025-11-26
 
 ### 📚 Documentation
 
-- Updated getting started doc for example tool to work (#6) (_Conor Sinclair_)
+- Updated getting started doc for example tool to work (#6) – by Conor Sinclair
 
 ## [0.3.0] - 2025-11-26
 
 ### 🚀 Features
 
-- Extract module based schemas for tool describe (_lud_)
-- Make all RPC request objects serialize as valid requests (_lud_)
+- Extract module based schemas for tool describe
+- Make all RPC request objects serialize as valid requests
 
 ### 🐛 Bug Fixes
 
-- Change error code for unsupported protocol version (_lud_)
+- Change error code for unsupported protocol version
 
 ### 📚 Documentation
 
-- Started to document some modules (_lud_)
-- Added bare documentation for some behaviours (_lud_)
-- Added example implementations in behaviours (_lud_)
+- Started to document some modules
+- Added bare documentation for some behaviours
+- Added example implementations in behaviours
 
 ### ⚙️ Miscellaneous Tasks
 
-- Handle formatter variations accross Elixir versions (_lud_)
-- Handle formatter variations accross Elixir versions 2 (_lud_)
-- Added LICENSE (_lud_)
-- Remove .tool-versions (_lud_)
-- Prevent dialyzer to start on localcluster (_lud_)
-- Using Quokka formatter (_lud_)
+- Handle formatter variations accross Elixir versions
+- Handle formatter variations accross Elixir versions 2
+- Added LICENSE
+- Remove .tool-versions
+- Prevent dialyzer to start on localcluster
+- Using Quokka formatter
 
 ## [0.2.0] - 2025-11-17
 
 ### 🚀 Features
 
-- Node ID prototype (_lud_)
-- Added the mcp-validator test suite (_lud_)
-- Generated schemas for protocol entities (_lud_)
-- Ensure keepalive for streams (_lud_)
-- Store async tool state in parent state (_lud_)
-- New http connection implementation with multiplexing (_lud_)
-- New, simpler server implementation and behaviour (_lud_)
-- Added support for resources and URI templates (_lud_)
-- Added support for async Tasks in tools (_lud_)
-- Added support for prompts and arguments (_lud_)
-- Added support for authorization layer (_lud_)
-- Added Tool using macros and fixed session node retrieval (_lud_)
-- Encode unknown method errors (_lud_)
-- Session termination and timeout (_lud_)
-- Session initialization failure handling (_lud_)
-- Added helpers to create MCP entities (_lud_)
-- Support extensions in Suite init phases (_lud_)
-- Allow invalid_params tuples from tool and prompt calls (_lud_)
-- Support node ID configuration (_lud_)
-- Accept and ignore cancelled notification (_lud_)
-- Accept and ignore roots notification (_lud_)
+- Node ID prototype
+- Added the mcp-validator test suite
+- Generated schemas for protocol entities
+- Ensure keepalive for streams
+- Store async tool state in parent state
+- New http connection implementation with multiplexing
+- New, simpler server implementation and behaviour
+- Added support for resources and URI templates
+- Added support for async Tasks in tools
+- Added support for prompts and arguments
+- Added support for authorization layer
+- Added Tool using macros and fixed session node retrieval
+- Encode unknown method errors
+- Session termination and timeout
+- Session initialization failure handling
+- Added helpers to create MCP entities
+- Support extensions in Suite init phases
+- Allow invalid_params tuples from tool and prompt calls
+- Support node ID configuration
+- Accept and ignore cancelled notification
+- Accept and ignore roots notification
 
 ### 🐛 Bug Fixes
 
-- Capabilities rendering when no tool is there (_lud_)
-- Declare capabilities based on suite components (_lud_)
+- Capabilities rendering when no tool is there
+- Declare capabilities based on suite components
 
 ### 🚜 Refactor
 
-- Node disconnect cleanup (_lud_)
-- Use session ID as salt for pagination tokens (_lud_)
-- Moved MCP entities to the MCP namespace (_lud_)
-- Inline JSON serializers for MCP structs (_lud_)
+- Node disconnect cleanup
+- Use session ID as salt for pagination tokens
+- Moved MCP entities to the MCP namespace
+- Inline JSON serializers for MCP structs
 
 ### 🧪 Testing
 
-- Initialized tests for the statful server (_lud_)
-- Fix warnings on module delegations (_lud_)
-- Ensure resource and prompt repos receive channel assigns (_lud_)
-- Added tests to fix ResourceRepo behaviour (_lud_)
+- Initialized tests for the statful server
+- Fix warnings on module delegations
+- Ensure resource and prompt repos receive channel assigns
+- Added tests to fix ResourceRepo behaviour
 
 ### ⚙️ Miscellaneous Tasks
 
-- Move test namespace (_lud_)
-- Rename plug derivation to defplug (_lud_)
-- Setup mcp jest tool for later (_lud_)
-- Tools shoud be initializable (_lud_)
-- Tool storage using map (_lud_)
-- Renaming namespaces (_lud_)
-- Wrap node sync in its own supervisor (_lud_)
-- Credo and dialyzer fixes (_lud_)
+- Move test namespace
+- Rename plug derivation to defplug
+- Setup mcp jest tool for later
+- Tools shoud be initializable
+- Tool storage using map
+- Renaming namespaces
+- Wrap node sync in its own supervisor
+- Credo and dialyzer fixes
 

@@ -28,7 +28,7 @@ The usual tuple for mix.exs!
 ```elixir
 defp deps do
   [
-    {:gen_mcp, "~> 2.2"},
+    {:gen_mcp, "~> 2.3"},
   ]
 end
 ```
