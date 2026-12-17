@@ -64,7 +64,7 @@ defmodule GenMCP.MixProject do
       {:jason, "~> 1.0", only: [:dev, :test]},
       {:mox, "~> 1.2", only: [:dev, :test]},
       {:libdev, ">= 0.0.0", only: [:dev, :test], runtime: false},
-      {:nvir, "~> 0.16.0", only: [:dev, :test]},
+      {:nvir, "~> 1.0.0", only: [:dev, :test]},
       {:readmix, "~> 0.7", only: [:dev, :test], runtime: false},
       {:quokka, "~> 2.11", only: [:dev, :test], runtime: false}
     ]
