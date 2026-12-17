@@ -1,20 +1,21 @@
 ---
 name: using-gen-mcp
 description: >-
-  Build an MCP (Model Context Protocol) server in Elixir with the gen_mcp
-  library — defining tools, resources, prompts, subscriptions, and the HTTP
-  transport. Use this whenever the user is writing or wiring an MCP server in an
-  Elixir/Phoenix app, mentions gen_mcp, GenMCP, GenMCP.Suite, MCP tools/resources/prompts,
-  or the StreamableHTTP transport — even if they don't name the library. Covers
-  exposing functions to LLM clients as tools, serving data as resources, and
-  returning results with the GenMCP.MCP.V2607 helpers.
+  Must-read when working with gen_mcp, the Elixir library to build MCP (Model
+  Context Protocol) servers — defining tools, resources, prompts, Agent Skills,
+  subscriptions, and the HTTP transport. Use this whenever the user is writing
+  or wiring an MCP server in an Elixir/Phoenix app, mentions gen_mcp, GenMCP,
+  GenMCP.Suite, MCP tools/resources/prompts, GenMCP.Suite.SkillRepo, the skills
+  extension, or the StreamableHTTP transport — even if they don't name the
+  library. Covers exposing functions to LLM clients as tools, serving data as
+  resources, and returning results with the GenMCP.MCP.V2607 helpers.
 ---
 
 # Using gen_mcp
 
 `gen_mcp` is an Elixir library for building **MCP servers** (the server side of
-the Model Context Protocol). You define tools, resources and prompts as plain
-modules and mount one HTTP plug. This skill gives the patterns; the library's own
+the Model Context Protocol). You define tools, resources, prompts and skills as
+plain modules and mount one HTTP plug. This skill gives the patterns; the library's own
 moduledocs are the source of truth for full option lists.
 
 ## Mental model — read this first
@@ -27,7 +28,7 @@ moduledocs are the source of truth for full option lists.
 - **Protocol version is `2026-07-28`.** Clients must send it.
 - **Two ways to build a server:**
   - **`GenMCP.Suite`** (default, high-level) — list provider modules (tools,
-    resources, prompts), it advertises and routes them. Use this almost always.
+    resources, prompts, skills), it advertises and routes them. Use this almost always.
   - **`GenMCP` behaviour** (low-level) — implement request handling yourself.
     Only when you need full control. See `references/custom-server.md`.
 - **Build every result with `GenMCP.MCP.V2607` helpers**, aliased `as: MCP`.
@@ -42,6 +43,9 @@ moduledocs are the source of truth for full option lists.
   (`GenMCP.Suite.ResourceRepo`). See `references/providers.md`.
 - Client fetches a reusable message template → **Prompt repo**
   (`GenMCP.Suite.PromptRepo`). See `references/providers.md`.
+- Client discovers Agent Skills (`SKILL.md` directories) → **Skill repo**
+  (`GenMCP.Suite.SkillRepo`, or `GenMCP.Suite.SkillRepo.Static` for a directory
+  in `priv`). See `references/providers.md`.
 - What's exposed varies per request (auth, tenant) → **Extension**
   (`GenMCP.Suite.Extension`). See `references/providers.md`.
 - Client wants a live notification stream → **Subscription handler**
@@ -97,7 +101,7 @@ end
 ```
 
 `:server_name` and `:server_version` are **required**. Add `resources:`,
-`prompts:`, `extensions:`, `subscription_handler:` as needed.
+`prompts:`, `skills:`, `extensions:`, `subscription_handler:` as needed.
 
 Smoke-test with curl (note the headers carry the method and protocol version):
 
@@ -199,6 +203,8 @@ Alias `GenMCP.MCP.V2607, as: MCP`. Common helpers:
   content blocks (`:text`, `:image`, `:audio`, `:resource`, `:link`).
 - `MCP.read_resource_result(uri: uri, text: body, mime_type: "text/markdown")`.
 - `MCP.get_prompt_result(description: "...", text: "...")`.
+- `MCP.skill(uri: uri, frontmatter: map, resources: manifest)` — a skill entry
+  for `skills/list` and `skills/get`.
 
 ## Passing per-request data (auth, tenant) to providers
 
@@ -259,7 +265,7 @@ resources: [{MyApp.FileResource, root: "/srv/docs"}]
 ## Reference files
 
 - `references/providers.md` — resource repos (static, templated, pagination),
-  prompt repos, subscription handlers, extensions.
+  prompt repos, skill repos, subscription handlers, extensions.
 - `references/custom-server.md` — implementing the raw `GenMCP` behaviour.
 
 ## Source of truth
@@ -272,6 +278,8 @@ cheaper to load than the HTML page):
 - [`GenMCP.Suite.Tool`](https://gen-mcp.hexdocs.pm/GenMCP.Suite.Tool.md)
 - [`GenMCP.Suite.ResourceRepo`](https://gen-mcp.hexdocs.pm/GenMCP.Suite.ResourceRepo.md)
 - [`GenMCP.Suite.PromptRepo`](https://gen-mcp.hexdocs.pm/GenMCP.Suite.PromptRepo.md)
+- [`GenMCP.Suite.SkillRepo`](https://gen-mcp.hexdocs.pm/GenMCP.Suite.SkillRepo.md)
+- [`GenMCP.Suite.SkillRepo.Static`](https://gen-mcp.hexdocs.pm/GenMCP.Suite.SkillRepo.Static.md)
 - [`GenMCP.Suite.Extension`](https://gen-mcp.hexdocs.pm/GenMCP.Suite.Extension.md)
 - [`GenMCP.Suite.SubscriptionHandler`](https://gen-mcp.hexdocs.pm/GenMCP.Suite.SubscriptionHandler.md)
 - [`GenMCP.Transport.StreamableHTTP`](https://gen-mcp.hexdocs.pm/GenMCP.Transport.StreamableHTTP.md)

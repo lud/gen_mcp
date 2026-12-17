@@ -17,8 +17,8 @@ This library packs two main features:
 
 * `GenMCP` itself - a low level behaviour to implement your own MCP server
   logic.
-* `GenMCP.Suite` - a high level suite of components to build tools, resources
-  and prompts with the default server implementation.
+* `GenMCP.Suite` - a high level suite of components to build tools, resources,
+  prompts and skills with the default server implementation.
 
 ## Installation
 
