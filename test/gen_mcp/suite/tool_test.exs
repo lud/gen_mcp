@@ -1122,21 +1122,24 @@ defmodule GenMCP.Suite.ToolTest do
   end
 
   describe "compile-time schema warnings" do
+    defp compile_tool(source) do
+      Code.with_diagnostics(fn ->
+        try do
+          {:ok, Code.compile_string(source, "lib/some_tool.ex")}
+        rescue
+          e -> {:error, e, __STACKTRACE__}
+        end
+      end)
+    end
+
     defp compile_diagnostics(source) do
-      {result, diagnostics} =
-        Code.with_diagnostics(fn ->
-          try do
-            {:ok, Code.compile_string(source, "lib/some_tool.ex")}
-          rescue
-            e -> {:error, Exception.format(:error, e, __STACKTRACE__)}
-          end
-        end)
+      {result, diagnostics} = compile_tool(source)
 
       case result do
         {:ok, _} ->
           diagnostics
 
-        {:error, formatted} ->
+        {:error, e, stacktrace} ->
           flunk("""
           Could not compile:
 
@@ -1148,7 +1151,7 @@ defmodule GenMCP.Suite.ToolTest do
 
           Exception:
 
-          #{formatted}
+          #{Exception.format(:error, e, stacktrace)}
           """)
       end
     end
@@ -1242,36 +1245,31 @@ defmodule GenMCP.Suite.ToolTest do
       assert %{"properties" => %{"status" => "Elixir.Status"}} = description.outputSchema
     end
 
-    test "unresolved module in input schema warns at the use line" do
-      diagnostics =
-        compile_diagnostics("""
+    test "unresolved module in input schema warns at the use line and fails to compile" do
+      {result, diagnostics} =
+        compile_tool("""
         defmodule GenMCP.Suite.ToolTest.UnresolvedInput do
           use GenMCP.Suite.Tool,
-          name: "some_tool",
-          input_schema: %{type: :object, properties: %{kind: %{const: Kind}}}
+            name: "some_tool",
+            input_schema: %{type: :object, properties: %{kind: Kind}}
 
           @impl true
           def call(_req, _channel, _arg), do: {:error, :unused}
         end
         """)
 
+      assert {:error, %JSV.BuildError{} = e, _stacktrace} = result
+      assert Exception.message(e) =~ "module Kind at #/properties/kind"
       assert_warned_at(diagnostics, "Kind", 2)
-
-      {description, diagnostics} =
-        Code.with_diagnostics(fn -> Tool.describe(GenMCP.Suite.ToolTest.UnresolvedInput) end)
-
-      assert [] == diagnostics
-
-      assert %{"properties" => %{"kind" => %{"const" => "Elixir.Kind"}}} = description.inputSchema
     end
 
     test "jsv_build_opts warnings config silences input schema warnings" do
-      diagnostics =
-        compile_diagnostics("""
+      {result, diagnostics} =
+        compile_tool("""
         defmodule GenMCP.Suite.ToolTest.SilencedInput do
           use GenMCP.Suite.Tool,
             name: "some_tool",
-            input_schema: %{type: :object, properties: %{kind: %{const: Kind}}},
+            input_schema: %{type: :object, properties: %{kind: Kind}},
             jsv_build_opts: [warnings: {:silence, [unresolved_module: Kind]}]
 
           @impl true
@@ -1279,6 +1277,7 @@ defmodule GenMCP.Suite.ToolTest do
         end
         """)
 
+      assert {:error, %JSV.BuildError{}, _stacktrace} = result
       assert [] == diagnostics
     end
 
