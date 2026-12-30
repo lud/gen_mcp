@@ -294,10 +294,14 @@ defmodule GenMCP.Transport.StreamableHTTP.V2511.Translate do
   end
 
   # 2026 moved server info into the result `_meta`; 2025 wants it as a
-  # top-level `serverInfo`.
+  # top-level `serverInfo`. The optional fields are the same in 2025-11-25.
   defp server_info(%MCP.DiscoverResult{_meta: %{"io.modelcontextprotocol/serverInfo": info}})
        when not is_nil(info) do
-    put_present(%{"name" => info.name, "version" => info.version}, "title", info.title)
+    %{"name" => info.name, "version" => info.version}
+    |> put_present("title", info.title)
+    |> put_present("description", info.description)
+    |> put_present("icons", info.icons)
+    |> put_present("websiteUrl", info.websiteUrl)
   end
 
   defp server_info(_discover) do
