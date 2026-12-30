@@ -407,6 +407,8 @@ defmodule GenMCP.Transport.StreamableHTTP.V2511.Impl do
       client_version: string_or_nil(Map.get(client_info, "version"))
     }
 
+    session = put_client_extensions(session, msg.params)
+
     case SessionController.create(conf.session_controller, session, conn) do
       {:ok, session_id} ->
         req = Translate.discover_request(msg, session)
@@ -427,6 +429,24 @@ defmodule GenMCP.Transport.StreamableHTTP.V2511.Impl do
 
   defp client_info(_params) do
     %{}
+  end
+
+  # Only `extensions` is kept: the shim cannot serve server-initiated features
+  # like elicitation, sampling, or roots.
+  defp put_client_extensions(session, %{"capabilities" => %{"extensions" => extensions}})
+       when is_map(extensions) do
+    valid_extensions =
+      Map.filter(extensions, fn {key, value} -> is_binary(key) and is_map(value) end)
+
+    if map_size(valid_extensions) > 0 do
+      Map.put(session, :client_extensions, valid_extensions)
+    else
+      session
+    end
+  end
+
+  defp put_client_extensions(session, _params) do
+    session
   end
 
   defp string_or_nil(value) when is_binary(value) do
