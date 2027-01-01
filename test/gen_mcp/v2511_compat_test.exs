@@ -63,7 +63,7 @@ defmodule GenMCP.V2511CompatTest do
           method: "initialize",
           params: %{
             protocolVersion: Keyword.get(opts, :version, @latest),
-            capabilities: %{},
+            capabilities: Keyword.get(opts, :capabilities, %{}),
             clientInfo: %{name: "legacy-client", version: "0.4.2"}
           }
         },
@@ -277,7 +277,13 @@ defmodule GenMCP.V2511CompatTest do
       # as the token options, so a deployment picks its own without writing a
       # controller.
       conn = Plug.Conn.put_private(Plug.Test.conn(:post, "/"), :phoenix_endpoint, @endpoint)
-      session = %{protocol_version: @latest, client_name: "c", client_version: "1"}
+
+      session = %{
+        protocol_version: @latest,
+        client_name: "c",
+        client_version: "1",
+        client_extensions: nil
+      }
 
       hour = SessionController.expand({SessionController.Token, max_age: 3600})
       assert {:ok, id} = SessionController.create(hour, session, conn)
@@ -296,12 +302,36 @@ defmodule GenMCP.V2511CompatTest do
       # minute token too. What this pins is that minting with no options works
       # and round-trips; the value itself is pinned by the constant.
       conn = Plug.Conn.put_private(Plug.Test.conn(:post, "/"), :phoenix_endpoint, @endpoint)
-      session = %{protocol_version: @latest, client_name: "c", client_version: "1"}
+
+      session = %{
+        protocol_version: @latest,
+        client_name: "c",
+        client_version: "1",
+        client_extensions: nil
+      }
 
       default = SessionController.expand(SessionController.Token)
 
       assert {:ok, id} = SessionController.create(default, session, conn)
       assert {:ok, ^session} = SessionController.fetch(default, id, conn)
+    end
+
+    test "empty or invalid extensions are stored as nil in the session token" do
+      for extensions <- [%{}, "oops", %{"invalid/entry" => true}] do
+        id = open_session(capabilities: %{extensions: extensions})
+
+        assert {:ok, {2, @latest, "legacy-client", "0.4.2", nil}} =
+                 Token.decrypt(@endpoint, {:session, "v2511"}, id)
+      end
+    end
+
+    test "session tokens of the previous layout remain readable" do
+      conn = Plug.Conn.put_private(Plug.Test.conn(:post, "/"), :phoenix_endpoint, @endpoint)
+      v1_token = Token.encrypt(conn, {:session, "v2511"}, {1, @latest, "c", "1"})
+      default = SessionController.expand(SessionController.Token)
+
+      assert {:ok, session} = SessionController.fetch(default, v1_token, conn)
+      assert session == %{protocol_version: @latest, client_name: "c", client_version: "1"}
     end
 
     test "accepts DELETE as a no-op" do
@@ -386,6 +416,38 @@ defmodule GenMCP.V2511CompatTest do
       assert %Channel{meta: meta} = channel
       assert %MCP.Implementation{name: "legacy-client", version: "0.4.2"} = meta.client_info
       assert meta.protocol_version == "2025-06-18"
+    end
+
+    test "only valid extensions from initialize reach the tool's client capabilities" do
+      test_pid = self()
+
+      stub_tool("Apps", fn _req, channel, _arg ->
+        send(test_pid, {:capabilities, channel.meta.client_capabilities})
+        {:result, MCP.call_tool_result(text: "ok")}
+      end)
+
+      extensions = %{
+        "io.modelcontextprotocol/ui" => %{"mimeTypes" => ["text/html;profile=mcp-app"]},
+        "example.com/other" => %{}
+      }
+
+      session =
+        open_session(
+          capabilities: %{
+            extensions: Map.put(extensions, "invalid/entry", true),
+            elicitation: %{form: %{}},
+            sampling: %{},
+            roots: %{listChanged: true}
+          }
+        )
+
+      post(
+        %{jsonrpc: "2.0", id: 3, method: "tools/call", params: %{name: "Apps", arguments: %{}}},
+        session: session
+      )
+
+      assert_receive {:capabilities, capabilities}
+      assert capabilities == %MCP.ClientCapabilities{extensions: extensions}
     end
 
     test "a 2025 progressToken reaches the channel and drives progress notifications" do

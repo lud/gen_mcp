@@ -180,7 +180,9 @@ defmodule GenMCP.Transport.StreamableHTTP.V2511.Translate do
     %MCP.RequestMetaObject{
       "io.modelcontextprotocol/protocolVersion": session.protocol_version,
       "io.modelcontextprotocol/clientInfo": client_info(session),
-      "io.modelcontextprotocol/clientCapabilities": %MCP.ClientCapabilities{},
+      "io.modelcontextprotocol/clientCapabilities": %MCP.ClientCapabilities{
+        extensions: Map.get(session, :client_extensions)
+      },
       "io.modelcontextprotocol/logLevel": @default_log_level,
       progressToken: progress_token(msg.meta)
     }
