@@ -234,7 +234,13 @@ defmodule GenMCP.V2511CompatTest do
       # as the token options, so a deployment picks its own without writing a
       # controller.
       conn = Plug.Conn.put_private(Plug.Test.conn(:post, "/"), :phoenix_endpoint, @endpoint)
-      session = %{protocol_version: @latest, client_name: "c", client_version: "1"}
+
+      session = %{
+        protocol_version: @latest,
+        client_name: "c",
+        client_version: "1",
+        client_extensions: nil
+      }
 
       hour = SessionController.expand({SessionController.Token, max_age: 3600})
       assert {:ok, id} = SessionController.create(hour, session, conn)
@@ -253,7 +259,13 @@ defmodule GenMCP.V2511CompatTest do
       # minute token too. What this pins is that minting with no options works
       # and round-trips; the value itself is pinned by the constant.
       conn = Plug.Conn.put_private(Plug.Test.conn(:post, "/"), :phoenix_endpoint, @endpoint)
-      session = %{protocol_version: @latest, client_name: "c", client_version: "1"}
+
+      session = %{
+        protocol_version: @latest,
+        client_name: "c",
+        client_version: "1",
+        client_extensions: nil
+      }
 
       default = SessionController.expand(SessionController.Token)
 
@@ -261,16 +273,16 @@ defmodule GenMCP.V2511CompatTest do
       assert {:ok, ^session} = SessionController.fetch(default, id, conn)
     end
 
-    test "empty or invalid extensions keep the v1 session token" do
+    test "empty or invalid extensions are stored as nil in the session token" do
       for extensions <- [%{}, "oops", %{"invalid/entry" => true}] do
         id = open_session(capabilities: %{extensions: extensions})
 
-        assert {:ok, {1, @latest, "legacy-client", "0.4.2"}} =
+        assert {:ok, {2, @latest, "legacy-client", "0.4.2", nil}} =
                  Token.decrypt(@endpoint, {:session, "v2511"}, id)
       end
     end
 
-    test "v1 layout session tokens remain readable after adding v2 layout" do
+    test "session tokens of the previous layout remain readable" do
       conn = Plug.Conn.put_private(Plug.Test.conn(:post, "/"), :phoenix_endpoint, @endpoint)
       v1_token = Token.encrypt(conn, {:session, "v2511"}, {1, @latest, "c", "1"})
       default = SessionController.expand(SessionController.Token)

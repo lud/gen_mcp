@@ -173,8 +173,8 @@ defmodule GenMCP.SessionController.Token do
   # layout; later gen_mcp releases have no session ids at all, so this is the
   # whole versioning story.
   @purpose {:session, "v2511"}
-  @layout 1
-  @layout_v2 2
+  @layout_vsn 2
+  @layout_prev_vsn 1
 
   # A session spans a whole client conversation, so `GenMCP.Token`'s 20 minute
   # default — sized for a pagination cursor replayed within one listing — would
@@ -195,14 +195,7 @@ defmodule GenMCP.SessionController.Token do
     } = session
 
     extensions = Map.get(session, :client_extensions)
-
-    payload =
-      if is_map(extensions) and map_size(extensions) > 0 do
-        {@layout_v2, protocol_version, client_name, client_version, extensions}
-      else
-        {@layout, protocol_version, client_name, client_version}
-      end
-
+    payload = {@layout_vsn, protocol_version, client_name, client_version, extensions}
     opts = Keyword.put_new(opts, :max_age, @default_max_age_seconds)
 
     {:ok, Token.encrypt(conn, @purpose, payload, opts)}
@@ -211,15 +204,7 @@ defmodule GenMCP.SessionController.Token do
   @impl true
   def fetch(session_id, conn, opts) do
     case Token.decrypt(conn, @purpose, session_id, opts) do
-      {:ok, {@layout, protocol_version, client_name, client_version}} ->
-        {:ok,
-         %{
-           protocol_version: protocol_version,
-           client_name: client_name,
-           client_version: client_version
-         }}
-
-      {:ok, {@layout_v2, protocol_version, client_name, client_version, extensions}} ->
+      {:ok, {@layout_vsn, protocol_version, client_name, client_version, extensions}} ->
         {:ok,
          %{
            protocol_version: protocol_version,
@@ -228,7 +213,16 @@ defmodule GenMCP.SessionController.Token do
            client_extensions: extensions
          }}
 
-      # A well-formed token whose payload is not a layout this release mints.
+      # The previous layout, held by sessions opened before the upgrade.
+      {:ok, {@layout_prev_vsn, protocol_version, client_name, client_version}} ->
+        {:ok,
+         %{
+           protocol_version: protocol_version,
+           client_name: client_name,
+           client_version: client_version
+         }}
+
+      # A well-formed token whose payload is not a layout this release reads.
       {:ok, _} ->
         {:error, :invalid}
 
