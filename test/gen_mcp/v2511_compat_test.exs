@@ -8,6 +8,7 @@ defmodule GenMCP.V2511CompatTest do
   alias GenMCP.Mux.Channel
   alias GenMCP.SessionController
   alias GenMCP.Support.ResourceRepoMock
+  alias GenMCP.Support.ServerMock
   alias GenMCP.Support.SubscriptionHandlerFullMock
   alias GenMCP.Support.SubscriptionHandlerMock
   alias GenMCP.Support.ToolMock
@@ -19,6 +20,7 @@ defmodule GenMCP.V2511CompatTest do
   @url "/mcp/v2511"
   @res_url "/mcp/v2511-res"
   @sub_url "/mcp/v2511-sub"
+  @info_url "/mcp/v2511-info"
 
   @latest "2025-11-25"
 
@@ -145,6 +147,47 @@ defmodule GenMCP.V2511CompatTest do
       assert %{"logging" => %{}, "tools" => %{}} = capabilities
 
       assert is_binary(session_id(resp))
+    end
+
+    test "keeps the optional server info fields the server set" do
+      server_info = %MCP.Implementation{
+        name: "Branded Server",
+        version: "1.0.0",
+        title: "Branded",
+        description: "A server with a logo",
+        icons: [
+          %MCP.Icon{
+            src: "https://example.com/icon.png",
+            mimeType: "image/png",
+            sizes: ["512x512"]
+          }
+        ],
+        websiteUrl: "https://example.com"
+      }
+
+      discover = MCP.discover_result(name: "Branded Server", version: "1.0.0")
+      meta = %MCP.ResultMetaObject{"io.modelcontextprotocol/serverInfo": server_info}
+
+      ServerMock
+      |> expect(:init, fn _ -> {:ok, :state} end)
+      |> expect(:handle_request, fn %MCP.DiscoverRequest{}, _channel, :state ->
+        {:result, %{discover | _meta: meta}}
+      end)
+
+      assert initialize(url: @info_url).body["result"]["serverInfo"] == %{
+               "name" => "Branded Server",
+               "version" => "1.0.0",
+               "title" => "Branded",
+               "description" => "A server with a logo",
+               "icons" => [
+                 %{
+                   "src" => "https://example.com/icon.png",
+                   "mimeType" => "image/png",
+                   "sizes" => ["512x512"]
+                 }
+               ],
+               "websiteUrl" => "https://example.com"
+             }
     end
 
     test "the initialize result carries no 2026-only discover fields" do

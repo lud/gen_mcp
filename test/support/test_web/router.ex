@@ -1,6 +1,7 @@
 alias GenMCP.Support.ServerMock
 alias GenMCP.Support.ToolMock
 alias GenMCP.TestWeb.Router.Mcp2511
+alias GenMCP.TestWeb.Router.Mcp2511Info
 alias GenMCP.TestWeb.Router.Mcp2511Res
 alias GenMCP.TestWeb.Router.Mcp2511Sub
 alias GenMCP.TestWeb.Router.Mcp2511SubFull
@@ -22,6 +23,7 @@ StreamableHTTP.defplug(McpSkills)
 # translation between the 2025 wire format and the 2026 core, so the core has
 # to be the real one.
 V2511.defplug(Mcp2511)
+V2511.defplug(Mcp2511Info)
 V2511.defplug(Mcp2511Res)
 V2511.defplug(Mcp2511Sub)
 V2511.defplug(Mcp2511SubFull)
@@ -100,6 +102,9 @@ defmodule GenMCP.TestWeb.Router do
         server_version: "9.9.9",
         tools: [ToolMock],
         resources: [{GenMCP.Support.ResourceRepoMock, :compat_repo}]
+
+      # A compat mount on a server that sets its own server info.
+      forward "/v2511-info", Mcp2511Info, server: ServerMock
 
       forward "/v2511-sub", Mcp2511Sub,
         server_name: "Compat Server",
